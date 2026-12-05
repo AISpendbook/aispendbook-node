@@ -9,11 +9,10 @@ background in batches.
 ## Install
 
 ```bash
-npm install github:AISpendbook/aispendbook-node
+npm install aispendbook
 ```
 
-The SDK installs from GitHub ([AISpendbook/aispendbook-node](https://github.com/AISpendbook/aispendbook-node)).
-It is not published to npm yet.
+Published on npm as [`aispendbook`](https://www.npmjs.com/package/aispendbook). Source: [AISpendbook/aispendbook-node](https://github.com/AISpendbook/aispendbook-node).
 
 Node 18 or newer. ESM and CommonJS builds with TypeScript types are included. The provider SDKs
 (`openai`, `@anthropic-ai/sdk`, `@google/genai`, `ai`) are optional peer dependencies: install the
