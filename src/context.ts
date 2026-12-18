@@ -15,8 +15,27 @@ export interface Attribution {
   sessionId?: string;
   runId?: string;
   environment?: string;
+  /**
+   * Shared inference: the request's service class (free, subscriber, api, dedicated, internal, or your
+   * own), the customer's plan when it was made, its scheduling priority (-1000 to 1000, higher runs
+   * first), whether it may be preempted, the serving pool, the LoRA adapter or fine-tune, the
+   * dedicated-capacity contract, and the latest completion time of deferrable work. A value outside
+   * the API's limits is left out of the event rather than losing the event.
+   */
+  serviceClass?: string;
+  planId?: string;
+  priority?: number;
+  preemptible?: boolean;
+  poolId?: string;
+  adapterId?: string;
+  contractId?: string;
+  /** A Date, or an ISO 8601 time with a timezone. */
+  batchDeadline?: Date | string;
   metadata?: Record<string, MetaValue>;
 }
+
+/** Attribution fields kept as given (number, boolean, Date); every other field is a string. */
+const TYPED_FIELDS = new Set<keyof Attribution>(["priority", "preemptible", "batchDeadline"]);
 
 const storage = new AsyncLocalStorage<Attribution>();
 
@@ -25,7 +44,7 @@ export function mergeAttribution(outer: Attribution, inner: Attribution): Attrib
   const merged: Attribution = { ...outer };
   for (const [key, value] of Object.entries(inner) as [keyof Attribution, unknown][]) {
     if (key === "metadata" || value === undefined || value === null) continue;
-    (merged as Record<string, unknown>)[key] = String(value);
+    (merged as Record<string, unknown>)[key] = TYPED_FIELDS.has(key) ? value : String(value);
   }
   if (inner.metadata) merged.metadata = { ...(outer.metadata ?? {}), ...inner.metadata };
   return merged;

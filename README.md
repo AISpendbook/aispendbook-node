@@ -103,6 +103,41 @@ record({
 });
 ```
 
+## Service classes and serving pools
+
+If you serve models on your own fleet and share it between kinds of traffic, tag each request with
+where it ran and what it was. AI Spendbook's class economics splits the fleet's cost by these fields.
+
+```ts
+await withContext(
+  {
+    customerId: "company_456",
+    serviceClass: "subscriber", // free, subscriber, api, dedicated, internal, or your own
+    planId: "pro_monthly", // the customer's plan when the request was made
+    priority: 10, // -1000 to 1000, higher runs first
+    preemptible: false, // may this request be preempted?
+    poolId: "pool-a100", // the serving pool (the deployment's pool id on the Infrastructure page)
+    adapterId: "lora-acme", // LoRA adapter or tenant fine-tune
+    contractId: "ded-7", // dedicated-capacity contract
+    batchDeadline: new Date("2026-12-19T06:00:00Z"), // latest completion time of deferrable work
+  },
+  () => openai.chat.completions.create({ model: "llama-3.1-8b", messages }),
+);
+```
+
+| Field | Type | Sent as | Limit |
+| --- | --- | --- | --- |
+| `serviceClass` | string | `service_class` | 64 characters, trimmed and lower-cased |
+| `planId`, `poolId`, `adapterId`, `contractId` | string | `plan_id`, `pool_id`, `adapter_id`, `contract_id` | 200 characters |
+| `priority` | whole number | `priority` | -1000 to 1000 |
+| `preemptible` | boolean | `preemptible` | |
+| `batchDeadline` | `Date`, or an ISO 8601 string with a timezone | `batch_deadline` (UTC) | |
+
+The fields work everywhere attribution does: `withContext`, a wrapped client, the Vercel middleware
+and `record({ attribution })`. Nested contexts merge, inner values win, and numbers, booleans and dates
+stay typed. A value the API would refuse (a priority out of range, a deadline without a timezone, a
+string over its limit) is left out of the event, so the usage is still recorded.
+
 ## Delivery
 
 - Events are queued in memory and sent to `POST {endpoint}/api/v1/ingest/batch` when

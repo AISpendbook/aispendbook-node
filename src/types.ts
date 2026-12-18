@@ -26,6 +26,15 @@ export interface IngestEvent {
   feature?: string;
   category?: string;
   workload_type?: string;
+  service_class?: string;
+  plan_id?: string;
+  priority?: number;
+  preemptible?: boolean;
+  pool_id?: string;
+  adapter_id?: string;
+  contract_id?: string;
+  /** ISO 8601 with a timezone. */
+  batch_deadline?: string;
   project_id?: string;
   organization_ref?: string;
   service_tier?: string;

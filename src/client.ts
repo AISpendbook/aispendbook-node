@@ -24,7 +24,47 @@ const FIELD_LIMITS: Record<string, number> = {
   request_id: 300,
   service_tier: 32,
   error_type: 100,
+  service_class: 64,
+  plan_id: 200,
+  pool_id: 200,
+  adapter_id: 200,
+  contract_id: 200,
 };
+
+/** IngestEvent.priority range (services/api/app/services/ingestion.py). */
+const PRIORITY_MIN = -1000;
+const PRIORITY_MAX = 1000;
+/** An ISO 8601 time that names its timezone (Z or +hh:mm); the API refuses one without. */
+const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/i;
+
+/**
+ * The typed class fields of an attribution, as the API accepts them. A value the API would refuse is
+ * left out, so a bad label never loses the event: priority must be a whole number from -1000 to 1000,
+ * preemptible a boolean, batchDeadline a valid Date or an ISO time with a timezone (sent in UTC). Strings longer than
+ * the API's limit are left out, not cut (a cut plan or pool id would name another one).
+ */
+function classFields(attr: Attribution): Partial<IngestEvent> {
+  const out: Partial<IngestEvent> = {};
+  const labels: [keyof IngestEvent, unknown][] = [
+    ["service_class", attr.serviceClass], ["plan_id", attr.planId], ["pool_id", attr.poolId],
+    ["adapter_id", attr.adapterId], ["contract_id", attr.contractId],
+  ];
+  for (const [key, value] of labels) {
+    if (typeof value !== "string") continue;
+    const v = key === "service_class" ? value.trim().toLowerCase() : value.trim();
+    if (v && v.length <= FIELD_LIMITS[key]!) (out as Record<string, unknown>)[key] = v;
+  }
+  if (typeof attr.priority === "number" && Number.isInteger(attr.priority) && attr.priority >= PRIORITY_MIN && attr.priority <= PRIORITY_MAX) {
+    out.priority = attr.priority;
+  }
+  if (typeof attr.preemptible === "boolean") out.preemptible = attr.preemptible;
+  const d = attr.batchDeadline;
+  if (d instanceof Date && !Number.isNaN(d.getTime())) out.batch_deadline = d.toISOString();
+  else if (typeof d === "string" && ISO_WITH_ZONE.test(d.trim()) && !Number.isNaN(Date.parse(d.trim()))) {
+    out.batch_deadline = new Date(d.trim()).toISOString();
+  }
+  return out;
+}
 
 const STATUSES: EventStatus[] = ["success", "error", "cancelled"];
 
@@ -136,6 +176,7 @@ export class SpendbookClient {
         (event as unknown as Record<string, string>)[key] = String(value).slice(0, FIELD_LIMITS[key] ?? 200);
       }
     }
+    Object.assign(event, classFields(attr));
     event.provider = event.provider.slice(0, FIELD_LIMITS.provider);
     const meta = sanitizeMetadata({ ...(attr.metadata ?? {}), ...(input.metadata ?? {}) });
     if (meta) event.metadata = meta;
